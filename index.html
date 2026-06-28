@@ -1,0 +1,1815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Lie Hard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0a0a0a;
+            color: #fff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); }
+        ::-webkit-scrollbar-thumb { background: #FFD700; border-radius: 10px; }
+
+        /* AUDIO TOGGLE */
+        .audio-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            background: rgba(255,215,0,0.12);
+            border: 1px solid rgba(255,215,0,0.25);
+            color: #FFD700;
+            padding: 12px;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(12px);
+        }
+        .audio-toggle:hover {
+            background: rgba(255,215,0,0.2);
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(255,215,0,0.15);
+        }
+        .audio-toggle.muted { opacity: 0.35; }
+
+        /* TOAST */
+        .toast-container {
+            position: fixed;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 999;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            align-items: center;
+            pointer-events: none;
+        }
+        .toast {
+            background: rgba(255,0,0,0.92);
+            padding: 14px 28px;
+            border-radius: 12px;
+            border-left: 4px solid #FFD700;
+            animation: toastSlide 0.4s ease;
+            max-width: 450px;
+            backdrop-filter: blur(12px);
+            pointer-events: auto;
+            font-weight: 600;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+        }
+        .toast.success { background: rgba(0,255,136,0.92); border-left-color: #FFD700; color: #0a0a0a; }
+        @keyframes toastSlide {
+            from { transform: translateY(-30px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        /* SCREENS */
+        .screen {
+            display: none;
+            min-height: 100vh;
+            padding: 24px;
+            animation: screenFade 0.5s ease;
+            position: relative;
+        }
+        .screen.active { display: flex; flex-direction: column; }
+        @keyframes screenFade {
+            from { opacity: 0; transform: translateY(30px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        /* LANDING */
+        #landingScreen {
+            justify-content: flex-start;
+            align-items: center;
+            background: radial-gradient(ellipse at 50% 30%, #1a1200 0%, #0a0a0a 70%);
+            overflow-y: auto;
+            padding-top: 40px;
+        }
+        #landingScreen::before {
+            content: '';
+            position: fixed;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(255,215,0,0.04) 0%, transparent 70%);
+            top: -200px;
+            right: -200px;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .landing-content {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+            width: 100%;
+            padding: 0 20px;
+        }
+        .logo-img {
+            max-width: 320px;
+            height: auto;
+            filter: drop-shadow(0 0 60px rgba(255,215,0,0.2));
+            transition: transform 0.3s ease;
+            display: block;
+            margin: 0 auto 20px;
+        }
+        .logo-img:hover { transform: scale(1.02); }
+
+        /* PARAGRAPHS */
+        .info-paragraph {
+            border: 3px solid #32CD32;
+            border-radius: 16px;
+            padding: 24px 28px;
+            margin-bottom: 30px;
+            background: rgba(50, 205, 50, 0.04);
+            position: relative;
+            text-align: center;
+            overflow: hidden;
+        }
+        .info-paragraph .para-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.3rem;
+            color: #FFD700;
+            margin-bottom: 12px;
+            letter-spacing: 1px;
+        }
+        .info-paragraph p {
+            color: #FFD700;
+            font-size: 1rem;
+            line-height: 1.7;
+            font-weight: 400;
+            text-align: left;
+        }
+        .info-paragraph .highlight {
+            color: #32CD32;
+            font-weight: 600;
+        }
+
+        .info-paragraph .float-right {
+            float: right;
+            margin-left: 20px;
+            margin-bottom: 10px;
+            max-width: 150px;
+            border-radius: 12px;
+            border: 2px solid rgba(50, 205, 50, 0.3);
+        }
+        .info-paragraph .float-left {
+            float: left;
+            margin-right: 20px;
+            margin-bottom: 10px;
+            max-width: 150px;
+            border-radius: 12px;
+            border: 2px solid rgba(50, 205, 50, 0.3);
+        }
+        .info-paragraph .clickable-img {
+            cursor: pointer;
+            transition: transform 0.3s ease;
+            border-radius: 12px;
+            border: 2px solid rgba(50, 205, 50, 0.3);
+            max-width: 100%;
+            height: auto;
+            margin: 10px 0;
+        }
+        .info-paragraph .clickable-img:hover {
+            transform: scale(1.02);
+            border-color: #32CD32;
+        }
+        .info-paragraph .static-img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 12px;
+            border: 2px solid rgba(50, 205, 50, 0.3);
+            margin: 10px 0;
+        }
+
+        .video-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-top: 16px;
+        }
+        .video-grid iframe {
+            width: 100%;
+            aspect-ratio: 16/9;
+            border-radius: 12px;
+            border: 2px solid rgba(50, 205, 50, 0.2);
+        }
+        .precaution-text {
+            color: #FF6B35 !important;
+            font-weight: 700 !important;
+            font-size: 1.1rem !important;
+            margin-top: 12px !important;
+            text-align: center;
+        }
+
+        /* BUTTONS */
+        .button-group {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin: 20px 0 30px 0;
+        }
+        .btn {
+            padding: 16px 44px;
+            border: none;
+            border-radius: 14px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            position: relative;
+            overflow: hidden;
+        }
+        .btn::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #FFD700, #F5A623);
+            color: #0a0a0a;
+            box-shadow: 0 4px 40px rgba(255,215,0,0.25);
+        }
+        .btn-primary:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 8px 60px rgba(255,215,0,0.4);
+        }
+        .btn-secondary {
+            background: rgba(255,255,255,0.06);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.12);
+            backdrop-filter: blur(12px);
+        }
+        .btn-secondary:hover {
+            background: rgba(255,255,255,0.12);
+            transform: translateY(-3px);
+            border-color: rgba(255,255,255,0.2);
+        }
+        .btn-success {
+            background: linear-gradient(135deg, #00FF88, #00CC66);
+            color: #0a0a0a;
+            box-shadow: 0 4px 40px rgba(0,255,136,0.2);
+        }
+        .btn-success:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 8px 60px rgba(0,255,136,0.35);
+        }
+        .btn-danger {
+            background: linear-gradient(135deg, #FF4444, #CC0000);
+            color: #fff;
+            box-shadow: 0 4px 40px rgba(255,68,68,0.2);
+        }
+        .btn-danger:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 8px 60px rgba(255,68,68,0.35);
+        }
+        .btn-gold {
+            background: linear-gradient(135deg, #FFD700, #FF8C00);
+            color: #0a0a0a;
+            box-shadow: 0 4px 40px rgba(255,215,0,0.2);
+        }
+        .btn-gold:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 8px 60px rgba(255,215,0,0.35);
+        }
+        .btn-block { width: 100%; padding: 18px; }
+        .btn:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+        .footer-text {
+            margin-top: 30px;
+            color: rgba(255,255,255,0.15);
+            font-size: 0.8rem;
+            letter-spacing: 2px;
+            text-align: center;
+            padding-bottom: 40px;
+        }
+
+        /* HEADER */
+        .screen-header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 8px 0 16px 0;
+            flex-shrink: 0;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+        }
+        .back-btn {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.06);
+            color: #fff;
+            padding: 10px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .back-btn:hover {
+            background: rgba(255,255,255,0.08);
+            transform: scale(1.05);
+        }
+        .screen-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            color: #FFD700;
+            letter-spacing: 2px;
+        }
+        .screen-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow-y: auto;
+            padding: 16px 0 20px 0;
+        }
+
+        /* FORM */
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .form-group label {
+            color: rgba(255,255,255,0.5);
+            font-weight: 600;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        .form-group input, .form-group select {
+            padding: 14px 18px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.06);
+            background: rgba(255,255,255,0.03);
+            color: #fff;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            font-family: 'Inter', sans-serif;
+        }
+        .form-group select option { background: #1a1a1a; }
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: #FFD700;
+            background: rgba(255,215,0,0.04);
+            box-shadow: 0 0 30px rgba(255,215,0,0.05);
+        }
+        .form-group input::placeholder { color: rgba(255,255,255,0.2); }
+
+        .radio-group {
+            display: flex;
+            gap: 24px;
+            padding: 8px 0;
+        }
+        .radio-group label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #fff;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 0.95rem;
+            text-transform: none;
+            letter-spacing: 0;
+        }
+        .radio-group input[type="radio"] {
+            width: 18px;
+            height: 18px;
+            accent-color: #FFD700;
+            cursor: pointer;
+        }
+
+        .code-input-group {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            padding: 8px 0;
+        }
+        .code-input {
+            width: 64px;
+            height: 76px;
+            text-align: center;
+            font-size: 2.2rem;
+            font-weight: 700;
+            border-radius: 14px;
+            border: 2px solid rgba(255,255,255,0.06);
+            background: rgba(255,255,255,0.03);
+            color: #FFD700;
+            font-family: 'Orbitron', sans-serif;
+            transition: all 0.3s ease;
+        }
+        .code-input:focus {
+            outline: none;
+            border-color: #FFD700;
+            background: rgba(255,215,0,0.04);
+            box-shadow: 0 0 40px rgba(255,215,0,0.06);
+        }
+
+        /* LOBBY */
+        .lobby-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            border-radius: 14px;
+            border: 1px solid rgba(255,255,255,0.04);
+            background: rgba(255,255,255,0.02);
+            flex-shrink: 0;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .room-code-display {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.6rem;
+            color: #FFD700;
+            letter-spacing: 3px;
+        }
+        .copy-btn {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.06);
+            color: rgba(255,255,255,0.6);
+            padding: 8px 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .copy-btn:hover {
+            background: rgba(255,255,255,0.08);
+            color: #fff;
+        }
+        .player-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex: 1;
+            overflow-y: auto;
+            padding: 4px 0;
+        }
+        .player-item {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 16px;
+            background: rgba(255,255,255,0.02);
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.03);
+            transition: all 0.3s ease;
+        }
+        .player-item:hover { background: rgba(255,255,255,0.04); }
+        .player-item .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #FFD700, #F5A623);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: #0a0a0a;
+            font-size: 0.9rem;
+            flex-shrink: 0;
+        }
+        .player-item .name {
+            flex: 1;
+            font-weight: 600;
+        }
+        .player-item .badge {
+            font-size: 0.65rem;
+            padding: 4px 12px;
+            border-radius: 20px;
+            background: rgba(255,215,0,0.12);
+            color: #FFD700;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+
+        /* GAME */
+        .game-container {
+            display: flex;
+            gap: 20px;
+            flex: 1;
+            height: 100%;
+            overflow: hidden;
+            min-height: 0;
+        }
+        .game-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+        .game-sidebar {
+            width: 320px;
+            display: flex;
+            flex-direction: column;
+            background: rgba(255,255,255,0.02);
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.04);
+            overflow: hidden;
+            flex-shrink: 0;
+            backdrop-filter: blur(12px);
+        }
+        .chat-header {
+            padding: 14px 18px;
+            background: rgba(255,255,255,0.02);
+            font-weight: 700;
+            color: #FFD700;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+            flex-shrink: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+            letter-spacing: 0.5px;
+        }
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-height: 0;
+        }
+        .chat-message {
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            word-wrap: break-word;
+            line-height: 1.4;
+        }
+        .chat-message.system {
+            color: rgba(255,255,255,0.3);
+            font-style: italic;
+            text-align: center;
+            font-size: 0.75rem;
+            padding: 8px 0;
+        }
+        .chat-message.player {
+            background: rgba(255,255,255,0.03);
+        }
+        .chat-message .sender {
+            color: #FFD700;
+            font-weight: 600;
+            margin-right: 6px;
+        }
+        .chat-input-area {
+            padding: 10px 14px;
+            border-top: 1px solid rgba(255,255,255,0.04);
+            display: flex;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .chat-input-area input {
+            flex: 1;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.06);
+            background: rgba(255,255,255,0.03);
+            color: #fff;
+            font-size: 0.9rem;
+            font-family: 'Inter', sans-serif;
+            transition: all 0.3s ease;
+        }
+        .chat-input-area input:focus {
+            outline: none;
+            border-color: #FFD700;
+            background: rgba(255,215,0,0.04);
+        }
+        .chat-input-area input::placeholder { color: rgba(255,255,255,0.2); }
+        .chat-input-area button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 10px;
+            background: #FFD700;
+            color: #0a0a0a;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.85rem;
+        }
+        .chat-input-area button:hover { transform: scale(1.04); }
+
+        /* STATEMENTS */
+        .statement-input {
+            padding: 14px 18px;
+            border-radius: 12px;
+            border: 2px solid rgba(255,255,255,0.04);
+            background: rgba(255,255,255,0.02);
+            color: #fff;
+            font-size: 1rem;
+            font-family: 'Inter', sans-serif;
+            transition: all 0.3s ease;
+        }
+        .statement-input:focus {
+            outline: none;
+            border-color: #FFD700;
+            background: rgba(255,215,0,0.04);
+            box-shadow: 0 0 30px rgba(255,215,0,0.04);
+        }
+        .statement-input::placeholder { color: rgba(255,255,255,0.2); }
+
+        .lie-selector {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .lie-option {
+            flex: 1;
+            min-width: 100px;
+            padding: 14px;
+            border-radius: 12px;
+            border: 2px solid rgba(255,255,255,0.04);
+            background: rgba(255,255,255,0.02);
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            color: rgba(255,255,255,0.6);
+        }
+        .lie-option:hover {
+            border-color: rgba(255,215,0,0.15);
+            background: rgba(255,215,0,0.03);
+        }
+        .lie-option.selected {
+            border-color: #FFD700;
+            background: rgba(255,215,0,0.08);
+            color: #FFD700;
+            box-shadow: 0 0 30px rgba(255,215,0,0.06);
+        }
+
+        /* VOTE CARDS */
+        .vote-cards {
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        .vote-card {
+            flex: 1;
+            min-width: 140px;
+            padding: 24px 20px;
+            border-radius: 14px;
+            border: 2px solid rgba(255,255,255,0.04);
+            background: rgba(255,255,255,0.02);
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            font-weight: 600;
+        }
+        .vote-card:hover {
+            transform: translateY(-6px);
+            border-color: rgba(255,215,0,0.15);
+            background: rgba(255,215,0,0.04);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+        }
+        .vote-card .number {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2.2rem;
+            color: #FFD700;
+            margin-bottom: 8px;
+        }
+        .vote-card .text {
+            color: rgba(255,255,255,0.8);
+            font-size: 0.9rem;
+        }
+
+        /* RESULTS */
+        .result-item {
+            padding: 14px 18px;
+            border-radius: 12px;
+            margin-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 3px solid transparent;
+        }
+        .result-item.correct {
+            background: rgba(0,255,136,0.06);
+            border-left-color: #00FF88;
+        }
+        .result-item.wrong {
+            background: rgba(255,68,68,0.06);
+            border-left-color: #FF4444;
+        }
+        .result-item .points {
+            font-weight: 700;
+            color: #FFD700;
+        }
+
+        /* GAME OVER */
+        .game-over {
+            text-align: center;
+            padding: 30px 20px;
+        }
+        .game-over .winner {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2.8rem;
+            color: #FFD700;
+            margin: 16px 0;
+            text-shadow: 0 0 60px rgba(255,215,0,0.15);
+        }
+        .game-over .scores {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-width: 420px;
+            margin: 20px auto;
+        }
+        .game-over .score-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 18px;
+            background: rgba(255,255,255,0.02);
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.03);
+        }
+        .game-over .score-row .rank {
+            color: #FFD700;
+            font-weight: 700;
+        }
+
+        .storyteller-badge {
+            background: rgba(255,215,0,0.08);
+            color: #FFD700;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-weight: 700;
+            display: inline-block;
+            border: 1px solid rgba(255,215,0,0.12);
+            font-size: 0.9rem;
+            letter-spacing: 0.5px;
+        }
+
+        .pulse-dots {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        .pulse-dots .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #FFD700;
+            animation: pulseDot 1.4s ease-in-out infinite;
+        }
+        .pulse-dots .dot:nth-child(2) { animation-delay: 0.2s; }
+        .pulse-dots .dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes pulseDot {
+            0%, 100% { opacity: 0.2; transform: scale(0.6); }
+            50% { opacity: 1; transform: scale(1); }
+        }
+
+        /* TIC TAC TOE OVERLAY */
+        .tic-tac-toe-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(8px);
+            z-index: 500;
+            justify-content: center;
+            align-items: center;
+        }
+        .tic-tac-toe-overlay.active {
+            display: flex;
+        }
+        .tic-tac-toe-modal {
+            background: #1a1a1a;
+            border: 2px solid rgba(50, 205, 50, 0.3);
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 420px;
+            width: 90%;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+        }
+        .tic-tac-toe-modal h3 {
+            color: #FFD700;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            margin-bottom: 8px;
+        }
+        .tic-tac-toe-modal .subtitle {
+            color: rgba(255,255,255,0.3);
+            font-size: 0.8rem;
+            margin-bottom: 16px;
+        }
+        .ttt-board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            max-width: 300px;
+            margin: 0 auto;
+        }
+        .ttt-cell {
+            aspect-ratio: 1;
+            background: rgba(255,255,255,0.04);
+            border: 2px solid rgba(255,255,255,0.06);
+            border-radius: 12px;
+            font-size: 3rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #FFD700;
+        }
+        .ttt-cell:hover:not(.taken) {
+            background: rgba(255,215,0,0.05);
+            border-color: rgba(255,215,0,0.2);
+        }
+        .ttt-cell.taken {
+            cursor: not-allowed;
+        }
+        .ttt-cell.x { color: #FFD700; }
+        .ttt-cell.o { color: #32CD32; }
+        .ttt-status {
+            margin-top: 16px;
+            color: rgba(255,255,255,0.6);
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+        .ttt-status .winner-text { color: #FFD700; }
+        .ttt-close-btn {
+            margin-top: 16px;
+            padding: 8px 24px;
+            border: none;
+            border-radius: 10px;
+            background: #FFD700;
+            color: #0a0a0a;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .ttt-close-btn:hover { transform: scale(1.05); }
+
+        .bored-btn {
+            margin-top: 12px;
+            padding: 10px 20px;
+            border: 2px solid rgba(50, 205, 50, 0.3);
+            border-radius: 12px;
+            background: transparent;
+            color: #32CD32;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+        .bored-btn:hover {
+            background: rgba(50, 205, 50, 0.1);
+            border-color: #32CD32;
+        }
+
+        /* RESPONSIVE */
+        @media (max-width: 768px) {
+            .game-sidebar {
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                height: 55vh;
+                width: 100%;
+                border-radius: 16px 16px 0 0;
+                transform: translateY(calc(100% - 52px));
+                transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+                z-index: 100;
+            }
+            .game-sidebar.open {
+                transform: translateY(0);
+            }
+            .chat-toggle-btn {
+                display: flex !important;
+                position: fixed;
+                bottom: 12px;
+                right: 12px;
+                z-index: 101;
+                padding: 14px 18px;
+                border-radius: 50%;
+                background: #FFD700;
+                color: #0a0a0a;
+                border: none;
+                font-weight: 700;
+                cursor: pointer;
+                box-shadow: 0 4px 30px rgba(255,215,0,0.25);
+                align-items: center;
+                justify-content: center;
+            }
+            .chat-toggle-btn { display: none; }
+            .chat-header { cursor: pointer; }
+
+            .logo-img { max-width: 200px; }
+            .button-group { flex-direction: column; align-items: center; }
+            .btn { width: 100%; max-width: 280px; justify-content: center; }
+            .vote-cards { flex-direction: column; }
+            .code-input { width: 48px; height: 60px; font-size: 1.6rem; }
+            .lie-selector { flex-direction: column; }
+            .game-container { flex-direction: column; }
+            .screen { padding: 16px; }
+            .game-over .winner { font-size: 2rem; }
+            .info-paragraph .float-right, .info-paragraph .float-left {
+                float: none;
+                display: block;
+                margin: 0 auto 12px;
+                max-width: 120px;
+            }
+            .video-grid {
+                grid-template-columns: 1fr;
+            }
+            .info-paragraph {
+                padding: 16px 18px;
+            }
+            .landing-content { padding: 0 10px; }
+            .tic-tac-toe-modal { padding: 20px; }
+            .ttt-cell { font-size: 2.2rem; }
+            .radio-group { flex-direction: column; gap: 10px; }
+        }
+        @media (min-width: 769px) {
+            .chat-toggle-btn { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== AUDIO ===== -->
+    <audio id="bgMusic" loop preload="auto"><source src="default.mp3" type="audio/mpeg"></audio>
+    <audio id="waitMusic" loop preload="auto"><source src="wait.mp3" type="audio/mpeg"></audio>
+    <audio id="winSound" preload="auto"><source src="win.mp3" type="audio/mpeg"></audio>
+    <audio id="clickSound" preload="auto"><source src="click.mp3" type="audio/mpeg"></audio>
+
+    <!-- ===== AUDIO TOGGLE ===== -->
+    <button id="audioToggle" class="audio-toggle" onclick="toggleAudio()">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 10V14H7L12 19V5L7 10H3Z" fill="currentColor" stroke="none"/>
+            <path d="M16 7C16 7 18 9 18 12C18 15 16 17 16 17" stroke="currentColor" stroke-width="2"/>
+            <path d="M19 4C19 4 22 7.5 22 12C22 16.5 19 20 19 20" stroke="currentColor" stroke-width="2"/>
+        </svg>
+    </button>
+
+    <!-- ===== TOAST ===== -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- ===== TIC TAC TOE OVERLAY ===== -->
+    <div id="ticTacToeOverlay" class="tic-tac-toe-overlay">
+        <div class="tic-tac-toe-modal">
+            <h3>✦ TIC TAC TOE</h3>
+            <p class="subtitle">Beat the bot while you wait!</p>
+            <div class="ttt-board" id="tttBoard">
+                <div class="ttt-cell" data-index="0" onclick="makeTicTacToeMove(0)"></div>
+                <div class="ttt-cell" data-index="1" onclick="makeTicTacToeMove(1)"></div>
+                <div class="ttt-cell" data-index="2" onclick="makeTicTacToeMove(2)"></div>
+                <div class="ttt-cell" data-index="3" onclick="makeTicTacToeMove(3)"></div>
+                <div class="ttt-cell" data-index="4" onclick="makeTicTacToeMove(4)"></div>
+                <div class="ttt-cell" data-index="5" onclick="makeTicTacToeMove(5)"></div>
+                <div class="ttt-cell" data-index="6" onclick="makeTicTacToeMove(6)"></div>
+                <div class="ttt-cell" data-index="7" onclick="makeTicTacToeMove(7)"></div>
+                <div class="ttt-cell" data-index="8" onclick="makeTicTacToeMove(8)"></div>
+            </div>
+            <div class="ttt-status" id="tttStatus">Your turn (X)</div>
+            <button class="ttt-close-btn" onclick="closeTicTacToe()">✕ Close</button>
+        </div>
+    </div>
+
+    <!-- ===== LANDING SCREEN ===== -->
+    <div id="landingScreen" class="screen active">
+        <div class="landing-content">
+
+            <!-- LOGO -->
+            <img src="lie.jpg" alt="Lie Hard" class="logo-img" />
+
+            <!-- PARAGRAPH 1: Why best party game -->
+            <div class="info-paragraph">
+                <img src="gk.jpg" alt="Gaurav Kapoor" class="float-right" />
+                <div class="para-title">✦ WHY LIE HARD IS THE BEST PARTY GAME EVER?</div>
+                <p>
+                    In a world full of boring icebreakers and repetitive card games, <span class="highlight">Lie Hard</span> emerges as the ultimate social experiment.
+                    This isn't just a game — it's a <span class="highlight">psychological thriller</span> where you discover who among your friends is a master manipulator
+                    and who can see through the lies. Inspired by the timeless classic <span class="highlight">"Two Truths and a Lie"</span>, we've supercharged it with
+                    real-time multiplayer action, a sleek dark interface, and the kind of adrenaline that makes you question everything you know about your besties.
+                    Whether you're hosting a party, a virtual hangout, or just want to expose your friend's secrets, <span class="highlight">Lie Hard</span> delivers
+                    laughter, drama, and unforgettable moments. It's simple to play, impossible to master, and absolutely addictive. <span class="highlight">Warning:</span>
+                    You might discover things about your friends you wish you hadn't. 😉
+                </p>
+            </div>
+
+            <!-- 3 BUTTONS BELOW PARAGRAPH 1 -->
+            <div class="button-group">
+                <button class="btn btn-primary" onclick="showScreen('createScreen')">CREATE LOBBY</button>
+                <button class="btn btn-secondary" onclick="showScreen('joinScreen')">JOIN LOBBY</button>
+                <button class="btn btn-gold" onclick="showScreen('randomScreen')">RANDOM JOIN</button>
+            </div>
+
+            <!-- PARAGRAPH 2: What is Lie Hard? -->
+            <div class="info-paragraph">
+                <div class="para-title">✦ WHAT IS LIE HARD?</div>
+                <p>
+                    <span class="highlight">Lie Hard</span> is a web game inspired by the wildly popular YouTube show created by the legendary Indian comedian
+                    <span class="highlight">Gaurav Kapoor</span>. The show features India's most entertaining comedians — from Zakir Khan to Biswa Kalyan Rath,
+                    from Aakash Gupta to Anubhav Singh Bassi — all trying to out-lie each other in the most hilarious way possible. The show is an absolute
+                    riot, with each episode leaving you in splits. This web game brings that same energy to your screen, letting you and your friends become
+                    the stars of your own lie-fest. If you haven't watched the show yet, you're missing out on some of the funniest content on the internet.
+                    Go ahead, click the banner below and thank us later. 😂
+                </p>
+                <a href="https://youtube.com/playlist?list=PLjSJF3ua0kAQsaY_mfri5iD4VFTQSPLdU&si=f_KgYdEokGbZ3rc5" target="_blank">
+                    <img src="banner.jpg" alt="Watch the show on YouTube" class="clickable-img" style="max-width:100%;margin-top:12px;" />
+                </a>
+            </div>
+
+            <!-- PARAGRAPH 3: How to Play -->
+            <div class="info-paragraph">
+                <div class="para-title">✦ HOW TO PLAY LIE HARD?</div>
+                <p>
+                    Playing <span class="highlight">Lie Hard</span> is as easy as lying to your mom about where you were last night. 😉 Each round,
+                    one player becomes the <span class="highlight">Storyteller</span> and writes three statements about themselves — two true, one lie.
+                    Everyone else must vote on which statement is the lie. If you guess correctly, you score points. If the Storyteller fools enough people,
+                    THEY score points. After all rounds, the player with the most points wins the game and earns the title of <span class="highlight">Ultimate Lie Master</span>.
+                    It's that simple. But trust us, the lies get wilder, the accusations get louder, and the fun never stops.
+                    <span class="highlight">Pro tip:</span> Always pick the most ridiculous statement — it's probably true. 🤯
+                </p>
+                <div class="video-grid">
+                    <iframe src="https://www.youtube.com/embed/auWx4Knoap4" allowfullscreen></iframe>
+                    <iframe src="https://www.youtube.com/embed/g3oNp6KQZJg" allowfullscreen></iframe>
+                    <iframe src="https://www.youtube.com/embed/7GxHti-3yaI" allowfullscreen></iframe>
+                    <iframe src="https://www.youtube.com/embed/bwFSTZhK0tM" allowfullscreen></iframe>
+                </div>
+                <p class="precaution-text">⚠️ PRECAUTION: THIS IS EXTREMELY FUNNY — YOU'VE BEEN WARNED! 😂</p>
+            </div>
+
+            <!-- PARAGRAPH 4: Hang out with friends -->
+            <div class="info-paragraph">
+                <img src="skull.jpg" alt="Skull" class="float-left" />
+                <div class="para-title">✦ WANT TO HANG OUT WITH YOUR FRIENDS AND KNOW THEIR SECRETS?</div>
+                <p>
+                    Let's be real — the best part of any party is the juicy gossip and hidden secrets that come out when people let their guard down.
+                    <span class="highlight">Lie Hard</span> is the perfect excuse to dig deep into your friends' lives without making it awkward.
+                    From embarrassing childhood stories to unbelievable "facts" that sound fake but are actually true, this game will have you
+                    laughing, gasping, and questioning everything you thought you knew. It's the ultimate social lubricant — better than any drink,
+                    and way more entertaining. So gather your crew, fire up <span class="highlight">Lie Hard</span>, and get ready to uncover the truth.
+                    Or lies. Or both. Honestly, we're not sure anymore. 🤷‍♂️
+                </p>
+            </div>
+
+            <!-- PARAGRAPH 5: Best web party game -->
+            <div class="info-paragraph">
+                <div class="para-title">✦ THIS WEB GAME IS THE BEST WEB PARTY GAME EVER</div>
+                <p>
+                    We don't say this lightly — <span class="highlight">Lie Hard</span> is genuinely the best web-based party game you'll ever play.
+                    It's free, it's fast, it's fun, and it works on any device with a browser. No downloads, no signups, no nonsense. Just pure,
+                    unfiltered entertainment. Whether you're hosting a birthday party, a virtual team-building session, or just a lazy Sunday with
+                    friends, <span class="highlight">Lie Hard</span> delivers every single time. The dark theme, the gold accents, the smooth animations —
+                    everything is designed to make you feel like you're part of something special. And the best part? You don't need to be a comedian
+                    to have a blast. Just bring your lies and your laughter. We'll handle the rest. 🎯
+                </p>
+            </div>
+
+            <!-- PARAGRAPH 6: Rick (STATIC IMAGE — NO REDIRECT) -->
+            <div class="info-paragraph" style="text-align:center;">
+                <div class="para-title">✦ ONE MORE THING...</div>
+                <img src="rick.jpg" alt="Rick" class="static-img" style="max-width:250px;" />
+                <p style="margin-top:8px;font-size:0.85rem;color:rgba(255,255,255,0.3);">Just a static image. No tricks. 😏</p>
+            </div>
+
+            <div class="footer-text">✦ PARTY NIGHTS ✦</div>
+        </div>
+    </div>
+
+    <!-- ===== CREATE SCREEN ===== -->
+    <div id="createScreen" class="screen">
+        <div class="screen-header">
+            <button class="back-btn" onclick="showScreen('landingScreen')">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 12H5M5 12L12 19M5 12L12 5"/>
+                </svg>
+            </button>
+            <span class="screen-title">CREATE</span>
+        </div>
+        <div class="screen-content">
+            <div class="form-group">
+                <label>Your Name</label>
+                <input type="text" id="createName" placeholder="Enter your name..." maxlength="20" onkeyup="playCursorSound()">
+            </div>
+            <div class="form-group">
+                <label>Max Players</label>
+                <select id="maxPlayers">
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                    <option value="5">5</option>
+                    <option value="6" selected>6</option>
+                    <option value="7">7</option>
+                    <option value="8">8</option>
+                    <option value="9">9</option>
+                    <option value="10">10</option>
+                    <option value="11">11</option>
+                    <option value="12">12</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Room Type</label>
+                <div class="radio-group">
+                    <label><input type="radio" name="roomType" value="public" checked onchange="playClickSound()" /> Public</label>
+                    <label><input type="radio" name="roomType" value="private" onchange="playClickSound()" /> Private</label>
+                </div>
+            </div>
+            <button class="btn btn-primary btn-block" onclick="createRoom()">✦ CREATE GAME</button>
+        </div>
+    </div>
+
+    <!-- ===== JOIN SCREEN ===== -->
+    <div id="joinScreen" class="screen">
+        <div class="screen-header">
+            <button class="back-btn" onclick="showScreen('landingScreen')">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 12H5M5 12L12 19M5 12L12 5"/>
+                </svg>
+            </button>
+            <span class="screen-title">JOIN</span>
+        </div>
+        <div class="screen-content">
+            <div class="form-group">
+                <label>Your Name</label>
+                <input type="text" id="joinName" placeholder="Enter your name..." maxlength="20" onkeyup="playCursorSound()">
+            </div>
+            <div class="form-group">
+                <label>Room Code</label>
+                <div class="code-input-group">
+                    <input type="text" class="code-input" maxlength="1" oninput="moveCodeInput(this, 0)" id="code0" onkeyup="playCursorSound()">
+                    <input type="text" class="code-input" maxlength="1" oninput="moveCodeInput(this, 1)" id="code1" onkeyup="playCursorSound()">
+                    <input type="text" class="code-input" maxlength="1" oninput="moveCodeInput(this, 2)" id="code2" onkeyup="playCursorSound()">
+                    <input type="text" class="code-input" maxlength="1" oninput="moveCodeInput(this, 3)" id="code3" onkeyup="playCursorSound()">
+                </div>
+            </div>
+            <button class="btn btn-secondary btn-block" onclick="joinRoom()">✦ JOIN GAME</button>
+        </div>
+    </div>
+
+    <!-- ===== RANDOM JOIN SCREEN ===== -->
+    <div id="randomScreen" class="screen">
+        <div class="screen-header">
+            <button class="back-btn" onclick="showScreen('landingScreen')">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 12H5M5 12L12 19M5 12L12 5"/>
+                </svg>
+            </button>
+            <span class="screen-title">RANDOM JOIN</span>
+        </div>
+        <div class="screen-content">
+            <div class="form-group">
+                <label>Your Name</label>
+                <input type="text" id="randomName" placeholder="Enter your name..." maxlength="20" onkeyup="playCursorSound()">
+            </div>
+            <p style="color:rgba(255,255,255,0.3);font-size:0.85rem;text-align:center;">
+                🔍 Searching for a public room...
+            </p>
+            <button class="btn btn-gold btn-block" onclick="randomJoin()">✦ FIND & JOIN</button>
+        </div>
+    </div>
+
+    <!-- ===== LOBBY SCREEN ===== -->
+    <div id="lobbyScreen" class="screen">
+        <div class="screen-header">
+            <span class="screen-title">✦ LOBBY</span>
+        </div>
+        <div class="screen-content">
+            <div class="lobby-info">
+                <span class="room-code-display">#<span id="lobbyRoomCode">----</span></span>
+                <span style="color:rgba(255,255,255,0.3);font-size:0.85rem;" id="lobbyPlayerCount">0/0</span>
+                <button class="copy-btn" onclick="copyRoomCode()">COPY CODE</button>
+            </div>
+            <div class="player-list" id="lobbyPlayerList"></div>
+            <button class="btn btn-success btn-block" id="startGameBtn" onclick="startGame()" disabled>
+                START GAME (NEED 3+)
+            </button>
+            <button class="btn btn-danger btn-block" onclick="leaveRoom()">LEAVE</button>
+        </div>
+    </div>
+
+    <!-- ===== GAME SCREEN ===== -->
+    <div id="gameScreen" class="screen">
+        <div class="screen-header">
+            <span class="screen-title">✦ LIE HARD</span>
+            <span style="margin-left:auto;color:rgba(255,255,255,0.3);font-size:0.85rem;font-weight:600;letter-spacing:1px;">
+                ROUND <span id="gameRound">0</span>
+            </span>
+        </div>
+        <div class="game-container">
+            <div class="game-main" id="gameMain"></div>
+            <div class="game-sidebar" id="chatSidebar">
+                <div class="chat-header" onclick="toggleChatMobile()">
+                    <span>💬 CHAT</span>
+                    <span style="font-size:0.7rem;color:rgba(255,255,255,0.2);" id="chatCount">0</span>
+                </div>
+                <div class="chat-messages" id="chatMessages"></div>
+                <div class="chat-input-area">
+                    <input type="text" id="chatInput" placeholder="Type a message..." onkeyup="playCursorSound()" onkeypress="if(event.key==='Enter') sendMessage()">
+                    <button onclick="sendMessage()">SEND</button>
+                </div>
+            </div>
+        </div>
+        <button class="chat-toggle-btn" onclick="toggleChatMobile()">💬</button>
+    </div>
+
+    <script>
+        // ============================================================
+        //  LIE HARD — COMPLETE GAME LOGIC
+        //  ALL FEATURES: Public/Private, Random Join, Audio, Tic Tac Toe
+        // ============================================================
+
+        let socket = null;
+        let currentRoom = null;
+        let currentPlayer = null;
+        let gameState = null;
+        let isMuted = false;
+        let ticTacToeActive = false;
+        let isWaitingForVotes = false;
+
+        // ===== AUDIO =====
+        const bgMusic = document.getElementById('bgMusic');
+        const waitMusic = document.getElementById('waitMusic');
+        const winSound = document.getElementById('winSound');
+        const clickSound = document.getElementById('clickSound');
+
+        function toggleAudio() {
+            isMuted = !isMuted;
+            if (isMuted) {
+                bgMusic.pause();
+                waitMusic.pause();
+                document.getElementById('audioToggle').classList.add('muted');
+            } else {
+                bgMusic.volume = 0.15;
+                bgMusic.play().catch(() => {});
+                document.getElementById('audioToggle').classList.remove('muted');
+                if (isWaitingForVotes) {
+                    waitMusic.volume = 0.15;
+                    waitMusic.play().catch(() => {});
+                }
+            }
+        }
+
+        function playClickSound() {
+            if (isMuted) return;
+            clickSound.currentTime = 0;
+            clickSound.play().catch(() => {});
+        }
+
+        function playCursorSound() {
+            if (isMuted) return;
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.frequency.value = 600;
+                osc.type = 'sine';
+                gain.gain.value = 0.04;
+                osc.start();
+                osc.stop(ctx.currentTime + 0.025);
+            } catch(e) { /* silently fail */ }
+        }
+
+        function playWinSound() {
+            if (isMuted) return;
+            winSound.currentTime = 0;
+            winSound.play().catch(() => {});
+        }
+
+        function startWaitMusic() {
+            if (isMuted) return;
+            isWaitingForVotes = true;
+            bgMusic.pause();
+            waitMusic.volume = 0.15;
+            waitMusic.currentTime = 0;
+            waitMusic.play().catch(() => {});
+        }
+
+        function stopWaitMusic() {
+            isWaitingForVotes = false;
+            waitMusic.pause();
+            waitMusic.currentTime = 0;
+            if (!isMuted) {
+                bgMusic.volume = 0.15;
+                bgMusic.play().catch(() => {});
+            }
+        }
+
+        // ===== UI HELPERS =====
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            if (id === 'landingScreen') {
+                // Stop all game music when going back to landing
+                stopWaitMusic();
+                bgMusic.pause();
+            }
+            if (id === 'lobbyScreen' || id === 'gameScreen') {
+                if (!isMuted) {
+                    bgMusic.volume = 0.15;
+                    bgMusic.play().catch(() => {});
+                }
+            }
+        }
+
+        function showToast(msg, isError = true) {
+            const c = document.getElementById('toastContainer');
+            const t = document.createElement('div');
+            t.className = 'toast' + (isError ? '' : ' success');
+            t.textContent = msg;
+            c.appendChild(t);
+            setTimeout(() => t.remove(), 4000);
+        }
+
+        // ===== CODE INPUT =====
+        function moveCodeInput(input, idx) {
+            if (input.value.length === 1 && idx < 3) {
+                document.getElementById('code' + (idx + 1)).focus();
+            }
+        }
+
+        function getCodeInput() {
+            return document.getElementById('code0').value +
+                   document.getElementById('code1').value +
+                   document.getElementById('code2').value +
+                   document.getElementById('code3').value;
+        }
+
+        // ===== CHAT =====
+        function addChatMessage(data) {
+            const container = document.getElementById('chatMessages');
+            const div = document.createElement('div');
+            div.className = 'chat-message ' + data.type;
+            if (data.type === 'system') {
+                div.textContent = data.message;
+            } else {
+                div.innerHTML = `<span class="sender">${data.player}</span>${data.message}`;
+            }
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+            document.getElementById('chatCount').textContent = container.children.length;
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const msg = input.value.trim();
+            if (!msg || !currentRoom || !socket) return;
+            socket.emit('sendMessage', { roomCode: currentRoom, message: msg });
+            input.value = '';
+            playClickSound();
+        }
+
+        function toggleChatMobile() {
+            document.getElementById('chatSidebar').classList.toggle('open');
+        }
+
+        // ===== SOCKET =====
+        function initSocket() {
+            if (socket) return;
+            socket = io();
+            socket.on('connect', () => console.log('Connected'));
+            socket.on('roomCreated', (data) => {
+                currentRoom = data.roomCode;
+                document.getElementById('lobbyRoomCode').textContent = data.roomCode;
+                showScreen('lobbyScreen');
+                updateLobby();
+                playClickSound();
+            });
+            socket.on('roomJoined', (data) => {
+                currentRoom = data.roomCode;
+                document.getElementById('lobbyRoomCode').textContent = data.roomCode;
+                showScreen('lobbyScreen');
+                updateLobby();
+                showToast('Joined a public room!', false);
+                playClickSound();
+            });
+            socket.on('updateRoom', (room) => {
+                gameState = room;
+                if (document.getElementById('lobbyScreen').classList.contains('active')) updateLobby();
+                else if (document.getElementById('gameScreen').classList.contains('active')) updateGame();
+            });
+            socket.on('newMessage', addChatMessage);
+            socket.on('error', (data) => showToast(data.message));
+            socket.on('disconnect', () => showToast('Disconnected from server'));
+            socket.on('ticTacToeUpdate', (data) => {
+                updateTicTacToe(data);
+            });
+        }
+
+        // ===== CREATE / JOIN / RANDOM =====
+        function createRoom() {
+            const name = document.getElementById('createName').value.trim();
+            if (!name) return showToast('Enter your name!');
+            const maxPlayers = parseInt(document.getElementById('maxPlayers').value);
+            const isPublic = document.querySelector('input[name="roomType"]:checked').value === 'public';
+            currentPlayer = name;
+            playClickSound();
+            if (!socket) initSocket();
+            socket.emit('createRoom', { playerName: name, maxPlayers: maxPlayers, isPublic: isPublic });
+        }
+
+        function joinRoom() {
+            const name = document.getElementById('joinName').value.trim();
+            const code = getCodeInput();
+            if (!name) return showToast('Enter your name!');
+            if (code.length !== 4) return showToast('Enter a 4-digit code!');
+            currentPlayer = name;
+            currentRoom = code;
+            playClickSound();
+            if (!socket) initSocket();
+            socket.emit('joinRoom', { roomCode: code, playerName: name });
+            document.getElementById('lobbyRoomCode').textContent = code;
+            showScreen('lobbyScreen');
+        }
+
+        function randomJoin() {
+            const name = document.getElementById('randomName').value.trim();
+            if (!name) return showToast('Enter your name!');
+            currentPlayer = name;
+            playClickSound();
+            if (!socket) initSocket();
+            socket.emit('randomJoin', { playerName: name });
+        }
+
+        // ===== LOBBY =====
+        function updateLobby() {
+            if (!gameState) return;
+            const list = document.getElementById('lobbyPlayerList');
+            list.innerHTML = '';
+            gameState.players.forEach((p, i) => {
+                const div = document.createElement('div');
+                div.className = 'player-item';
+                div.innerHTML = `
+                    <div class="avatar">${p.name[0].toUpperCase()}</div>
+                    <span class="name">${p.name}</span>
+                    ${i === 0 ? '<span class="badge">HOST</span>' : ''}
+                `;
+                list.appendChild(div);
+            });
+            document.getElementById('lobbyPlayerCount').textContent = `${gameState.players.length}/${gameState.maxPlayers || 6}`;
+            const btn = document.getElementById('startGameBtn');
+            const count = gameState.players.length;
+            if (count >= 3) {
+                btn.disabled = false;
+                btn.textContent = '✦ START GAME';
+            } else {
+                btn.disabled = true;
+                btn.textContent = `START GAME (NEED ${3 - count} MORE)`;
+            }
+        }
+
+        function startGame() {
+            if (!gameState || gameState.players.length < 3) return;
+            playClickSound();
+            socket.emit('startGame', { roomCode: currentRoom });
+            showScreen('gameScreen');
+        }
+
+        function copyRoomCode() {
+            navigator.clipboard.writeText(currentRoom).then(() => {
+                showToast('Room code copied!', false);
+                playClickSound();
+            });
+        }
+
+        function leaveRoom() {
+            if (socket) {
+                socket.disconnect();
+                socket = null;
+            }
+            currentRoom = null;
+            gameState = null;
+            stopWaitMusic();
+            bgMusic.pause();
+            showScreen('landingScreen');
+        }
+
+        // ===== GAME =====
+        function updateGame() {
+            if (!gameState) return;
+            document.getElementById('gameRound').textContent = gameState.round + 1;
+            const main = document.getElementById('gameMain');
+            if (gameState.phase === 'submitting') renderSubmit(main);
+            else if (gameState.phase === 'voting') renderVote(main);
+            else if (gameState.phase === 'results') renderResults(main);
+            else if (gameState.phase === 'gameover') renderGameOver(main);
+        }
+
+        function getPlayerName(id) {
+            for (const p of gameState.players) if (p.id === id) return p.name;
+            return 'Unknown';
+        }
+
+        // ===== RENDER: SUBMIT =====
+        function renderSubmit(main) {
+            stopWaitMusic();
+            const isStoryteller = gameState.storyteller === socket.id;
+            if (!isStoryteller) {
+                main.innerHTML = `
+                    <div style="text-align:center;padding:30px 0;">
+                        <div class="storyteller-badge">✦ ${getPlayerName(gameState.storyteller)} is the Storyteller</div>
+                        <p style="color:rgba(255,255,255,0.3);margin-top:16px;">Waiting for their statements...</p>
+                        <div class="pulse-dots">
+                            <div class="dot"></div>
+                            <div class="dot"></div>
+                            <div class="dot"></div>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+            main.innerHTML = `
+                <div class="storyteller-badge" style="margin-bottom:8px;">✦ YOU ARE THE STORYTELLER</div>
+                <p style="color:rgba(255,255,255,0.3);font-size:0.85rem;margin-bottom:4px;">Write 3 statements — 2 true, 1 lie</p>
+                <input class="statement-input" id="stmt0" placeholder="Statement 1" maxlength="100" onkeyup="playCursorSound()">
+                <input class="statement-input" id="stmt1" placeholder="Statement 2" maxlength="100" onkeyup="playCursorSound()">
+                <input class="statement-input" id="stmt2" placeholder="Statement 3" maxlength="100" onkeyup="playCursorSound()">
+                <div>
+                    <p style="color:rgba(255,255,255,0.3);font-size:0.8rem;margin-bottom:6px;">Which is the lie?</p>
+                    <div class="lie-selector">
+                        <div class="lie-option" data-index="0" onclick="selectLie(0)">Statement 1</div>
+                        <div class="lie-option" data-index="1" onclick="selectLie(1)">Statement 2</div>
+                        <div class="lie-option" data-index="2" onclick="selectLie(2)">Statement 3</div>
+                    </div>
+                </div>
+                <button class="btn btn-primary btn-block" onclick="submitStatements()">✦ SUBMIT</button>
+            `;
+            window._selectedLie = null;
+        }
+
+        function selectLie(idx) {
+            window._selectedLie = idx;
+            playClickSound();
+            document.querySelectorAll('.lie-option').forEach(el => {
+                el.classList.toggle('selected', parseInt(el.dataset.index) === idx);
+            });
+        }
+
+        function submitStatements() {
+            const s0 = document.getElementById('stmt0').value.trim();
+            const s1 = document.getElementById('stmt1').value.trim();
+            const s2 = document.getElementById('stmt2').value.trim();
+            const lie = window._selectedLie;
+            if (!s0 || !s1 || !s2) return showToast('Fill all statements!');
+            if (lie === null || lie === undefined) return showToast('Select which is the lie!');
+            playClickSound();
+            socket.emit('submitStatements', {
+                roomCode: currentRoom,
+                statements: [s0, s1, s2],
+                lieIndex: lie
+            });
+        }
+
+        // ===== RENDER: VOTE =====
+        function renderVote(main) {
+            if (gameState.storyteller === socket.id) {
+                main.innerHTML = `
+                    <div style="text-align:center;padding:30px 0;">
+                        <div class="storyteller-badge">✦ YOU ARE THE STORYTELLER</div>
+                        <p style="color:rgba(255,255,255,0.3);margin-top:16px;">Waiting for votes...</p>
+                        <div class="pulse-dots">
+                            <div class="dot"></div>
+                            <div class="dot"></div>
+                            <div class="dot"></div>
+                        </div>
+                        <p style="color:rgba(255,255,255,0.15);font-size:0.8rem;margin-top:8px;">
+                            ${Object.keys(gameState.votes).length}/${gameState.players.filter(p => p.id !== gameState.storyteller).length} votes
+                        </p>
+                    </div>
+                `;
+                startWaitMusic();
+                return;
+            }
+            if (gameState.votes[socket.id] !== undefined) {
+                main.innerHTML = `
+                    <div style="text-align:center;padding:30px 0;">
+                        <div style="font-size:3rem;color:#00FF88;">✓</div>
+                        <p style="color:#00FF88;font-weight:700;font-size:1.2rem;">VOTED</p>
+                        <p style="color:rgba(255,255,255,0.2);">Waiting for others...</p>
+                        <p style="color:rgba(255,255,255,0.15);font-size:0.8rem;">
+                            ${Object.keys(gameState.votes).length}/${gameState.players.filter(p => p.id !== gameState.storyteller).length} votes
+                        </p>
+                        <button class="bored-btn" onclick="openTicTacToe()">🎮 Feeling bored? Have some stuff</button>
+                    </div>
+                `;
+                startWaitMusic();
+                return;
+            }
+            main.innerHTML = `
+                <p style="color:rgba(255,255,255,0.4);font-size:0.85rem;margin-bottom:6px;">Which statement is the lie?</p>
+                <div class="vote-cards">
+                    <div class="vote-card" onclick="castVote(0)">
+                        <div class="number">01</div>
+                        <div class="text">${gameState.statements[0]}</div>
+                    </div>
+                    <div class="vote-card" onclick="castVote(1)">
+                        <div class="number">02</div>
+                        <div class="text">${gameState.statements[1]}</div>
+                    </div>
+                    <div class="vote-card" onclick="castVote(2)">
+                        <div class="number">03</div>
+                        <div class="text">${gameState.statements[2]}</div>
+                    </div>
+                </div>
+                <p style="color:rgba(255,255,255,0.15);font-size:0.8rem;text-align:center;">
+                    ${Object.keys(gameState.votes).length}/${gameState.players.filter(p => p.id !== gameState.storyteller).length} votes cast
+                </p>
+            `;
+            startWaitMusic();
+        }
+
+        function castVote(idx) {
+            if (!currentRoom || !socket) return;
+            playClickSound();
+            socket.emit('vote', { roomCode: currentRoom, voteIndex: idx });
+        }
+
+        // ===== RENDER: RESULTS =====
+        function renderResults(main) {
+            stopWaitMusic();
+            const lie = gameState.lieIndex;
+            const voters = gameState.players.filter(p => p.id !== gameState.storyteller);
+            let correctCount = 0;
+            let html = `
+                <div style="margin-bottom:8px;">
+                    <span class="storyteller-badge">✦ LIE WAS: "${gameState.statements[lie]}"</span>
+                </div>
+                <div style="margin-bottom:8px;">
+                    <p style="color:rgba(255,255,255,0.2);font-size:0.75rem;letter-spacing:1px;">ROUND RESULTS</p>
+                </div>
+            `;
+            voters.forEach(p => {
+                const voted = gameState.votes[p.id];
+                const correct = voted === lie;
+                if (correct) correctCount++;
+                html += `
+                    <div class="result-item ${correct ? 'correct' : 'wrong'}">
+                        <span>${p.name} ${correct ? '✓' : '✗'}</span>
+                        <span class="points">${correct ? '+10' : '+0'}</span>
+                    </div>
+                `;
+            });
+            html += `
+                <div style="margin-top:8px;padding:12px 0;border-top:1px solid rgba(255,255,255,0.04);display:flex;justify-content:space-between;">
+                    <span style="color:rgba(255,255,255,0.3);">Storyteller: ${getPlayerName(gameState.storyteller)}</span>
+                    <span style="color:#FFD700;font-weight:700;">+${(voters.length - correctCount) * 5} pts</span>
+                </div>
+                <button class="btn btn-gold btn-block" onclick="nextRound()">✦ NEXT ROUND</button>
+            `;
+            main.innerHTML = html;
+            if (voters.length - correctCount > 0) playWinSound();
+            closeTicTacToe();
+        }
+
+        function nextRound() {
+            playClickSound();
+            socket.emit('nextRound', { roomCode: currentRoom });
+        }
+
+        // ===== RENDER: GAME OVER =====
+        function renderGameOver(main) {
+            stopWaitMusic();
+            const sorted = Object.entries(gameState.scores).sort((a, b) => b[1] - a[1]);
+            let html = `
+                <div class="game-over">
+                    <div style="font-size:3rem;color:#FFD700;">✦</div>
+                    <div class="winner">${getPlayerName(sorted[0][0])}</div>
+                    <p style="color:rgba(255,255,255,0.2);letter-spacing:2px;">CHAMPION</p>
+                    <div class="scores">
+            `;
+            sorted.forEach(([id, score], i) => {
+                html += `
+                    <div class="score-row">
+                        <span><span class="rank">#${i + 1}</span> ${getPlayerName(id)}</span>
+                        <span style="color:#FFD700;font-weight:700;">${score}</span>
+                    </div>
+                `;
+            });
+            html += `
+                    </div>
+                    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:16px;">
+                        <button class="btn btn-success" onclick="playAgain()">✦ PLAY AGAIN</button>
+                        <button class="btn btn-secondary" onclick="newGame()">✦ NEW GAME</button>
+                    </div>
+                </div>
+            `;
+            main.innerHTML = html;
+            playWinSound();
+            closeTicTacToe();
+        }
+
+        function playAgain() {
+            playClickSound();
+            socket.emit('playAgain', { roomCode: currentRoom });
+            showScreen('lobbyScreen');
+        }
+
+        function newGame() {
+            playClickSound();
+            socket.emit('newGame', { roomCode: currentRoom });
+            showScreen('lobbyScreen');
+        }
+
+        // ===== TIC TAC TOE =====
+        function openTicTacToe() {
+            ticTacToeActive = true;
+            document.getElementById('ticTacToeOverlay').classList.add('active');
+            if (socket && currentRoom) {
+                socket.emit('resetTicTacToe', { roomCode: currentRoom });
+            }
+            updateTicTacToe({ board: Array(9).fill(null), player: 'X', gameOver: false });
+            playClickSound();
+        }
+
+        function closeTicTacToe() {
+            ticTacToeActive = false;
+            document.getElementById('ticTacToeOverlay').classList.remove('active');
+            playClickSound();
+        }
+
+        function updateTicTacToe(data) {
+            const board = data.board || Array(9).fill(null);
+            const player = data.player || 'X';
+            const gameOver = data.gameOver || false;
+
+            for (let i = 0; i < 9; i++) {
+                const cell = document.querySelector(`.ttt-cell[data-index="${i}"]`);
+                if (!cell) continue;
+                const val = board[i];
+                cell.textContent = val || '';
+                cell.className = 'ttt-cell' + (val ? ' taken ' + (val === 'X' ? 'x' : 'o') : '');
+            }
+
+            const status = document.getElementById('tttStatus');
+            if (gameOver) {
+                let winner = false;
+                const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+                for (const w of wins) {
+                    if (w.every(j => board[j] === 'X')) { winner = 'X'; break; }
+                    if (w.every(j => board[j] === 'O')) { winner = 'O'; break; }
+                }
+                if (winner === 'X') {
+                    status.innerHTML = '<span class="winner-text">🏆 You win!</span>';
+                } else if (winner === 'O') {
+                    status.innerHTML = '<span class="winner-text">🤖 Bot wins! Try again!</span>';
+                } else {
+                    status.textContent = '🤝 It\'s a draw!';
+                }
+            } else {
+                status.textContent = player === 'X' ? 'Your turn (X)' : 'Bot thinking... (O)';
+            }
+        }
+
+        function makeTicTacToeMove(index) {
+            if (!socket || !currentRoom) return;
+            playClickSound();
+            socket.emit('ticTacToeMove', { roomCode: currentRoom, index: index });
+        }
+
+        // ===== AUTO-START MUSIC =====
+        document.addEventListener('click', () => {
+            if (!isMuted && document.getElementById('landingScreen').classList.contains('active')) {
+                // Don't start music on landing — only in lobby/game
+            }
+        }, { once: true });
+
+        // Ensure click sound works on all buttons
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('.btn') || e.target.closest('.vote-card') || e.target.closest('.lie-option') || e.target.closest('.ttt-cell')) {
+                if (!e.target.closest('.ttt-cell.taken') && !e.target.closest('.bored-btn')) {
+                    playClickSound();
+                }
+            }
+        });
+
+        console.log('🎯 Lie Hard loaded successfully!');
+        console.log('📁 All files in root: server.js, package.json, index.html, lie.jpg, gk.jpg, banner.jpg, skull.jpg, rick.jpg, default.mp3, wait.mp3, win.mp3, click.mp3');
+        console.log('🚀 Ready to play!');
+    </script>
+</body>
+</html>
